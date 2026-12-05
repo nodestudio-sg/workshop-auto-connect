@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -28,8 +28,8 @@ export type Database = {
           idempotency_key: string | null
           preferred_date: string
           preferred_time: string
-          price_snapshot: Json
-          service_ids: Json
+          price_snapshot: NonNullable<Json>
+          service_ids: NonNullable<Json>
           status: string
           subtotal_cents: number | null
           tax_cents: number | null
@@ -40,6 +40,7 @@ export type Database = {
           workshop_message: string | null
           workshop_notified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string | null
           confirmed_date?: string | null
@@ -53,8 +54,8 @@ export type Database = {
           idempotency_key?: string | null
           preferred_date: string
           preferred_time: string
-          price_snapshot?: Json
-          service_ids?: Json
+          price_snapshot?: NonNullable<Json>
+          service_ids?: NonNullable<Json>
           status?: string
           subtotal_cents?: number | null
           tax_cents?: number | null
@@ -78,8 +79,8 @@ export type Database = {
           idempotency_key?: string | null
           preferred_date?: string
           preferred_time?: string
-          price_snapshot?: Json
-          service_ids?: Json
+          price_snapshot?: NonNullable<Json>
+          service_ids?: NonNullable<Json>
           status?: string
           subtotal_cents?: number | null
           tax_cents?: number | null
@@ -146,6 +147,7 @@ export type Database = {
           user_id: string | null
           workshop_id: string
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           created_at?: string
@@ -183,30 +185,31 @@ export type Database = {
           id: string
           invoice_no: string | null
           is_active: boolean
-          line_items: Json
+          line_items: NonNullable<Json>
           mileage_km: number | null
           paid: boolean
-          photos: Json
+          photos: NonNullable<Json>
           service_date: string
-          stage_times: Json
+          stage_times: NonNullable<Json>
           status: string
           title: string
           total: number
           vehicle_id: string
           workshop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           extra_work?: Json | null
           id?: string
           invoice_no?: string | null
           is_active?: boolean
-          line_items?: Json
+          line_items?: NonNullable<Json>
           mileage_km?: number | null
           paid?: boolean
-          photos?: Json
+          photos?: NonNullable<Json>
           service_date?: string
-          stage_times?: Json
+          stage_times?: NonNullable<Json>
           status?: string
           title: string
           total?: number
@@ -219,12 +222,12 @@ export type Database = {
           id?: string
           invoice_no?: string | null
           is_active?: boolean
-          line_items?: Json
+          line_items?: NonNullable<Json>
           mileage_km?: number | null
           paid?: boolean
-          photos?: Json
+          photos?: NonNullable<Json>
           service_date?: string
-          stage_times?: Json
+          stage_times?: NonNullable<Json>
           status?: string
           title?: string
           total?: number
@@ -265,6 +268,7 @@ export type Database = {
           id: string
           phone: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -290,6 +294,7 @@ export type Database = {
           created_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -302,7 +307,7 @@ export type Database = {
       }
       services: {
         Row: {
-          components: Json
+          components: NonNullable<Json>
           description: string | null
           id: string
           name: string
@@ -311,8 +316,9 @@ export type Database = {
           sort_order: number
           workshop_id: string
         }
+        ComputedFields: never
         Insert: {
-          components?: Json
+          components?: NonNullable<Json>
           description?: string | null
           id?: string
           name: string
@@ -322,7 +328,7 @@ export type Database = {
           workshop_id: string
         }
         Update: {
-          components?: Json
+          components?: NonNullable<Json>
           description?: string | null
           id?: string
           name?: string
@@ -359,6 +365,7 @@ export type Database = {
           workshop_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -425,6 +432,7 @@ export type Database = {
           slot_time: string
           workshop_id: string
         }
+        ComputedFields: never
         Insert: {
           available?: boolean
           id?: string
@@ -457,6 +465,7 @@ export type Database = {
           user_id: string
           workshop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -501,6 +510,7 @@ export type Database = {
           slug: string
           tax_rate: number
         }
+        ComputedFields: never
         Insert: {
           address: string
           archived_at?: string | null
