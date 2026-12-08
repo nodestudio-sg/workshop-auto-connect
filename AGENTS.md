@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Use the "Premium minimal mobile" visual system: Inter for all text, light neutral background, white cards with soft layered shadows, large radii (rounded-2xl/3xl), rounded-full pills, and the workshop brand colour for filled buttons, the header band, and key highlights.
+- Original Workshop booking reads use the server-side configuration adapter with explicit customer-route mappings and response identity checks; never silently fall back to local or sample services, and keep TEST WORKSHOP read-only.

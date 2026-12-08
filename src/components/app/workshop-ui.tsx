@@ -21,7 +21,10 @@ export function TopBar({
   backTo,
   showSignOut = false,
 }: {
-  backTo?: { to: "/$slug/home" | "/$slug/car" | "/$slug/bookings"; params: { slug: string } };
+  backTo?: {
+    to: "/$slug" | "/$slug/home" | "/$slug/car" | "/$slug/bookings";
+    params: { slug: string };
+  };
   showSignOut?: boolean;
 }) {
   const workshop = useWorkshop();

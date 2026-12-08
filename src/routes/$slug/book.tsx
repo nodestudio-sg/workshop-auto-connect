@@ -1,4 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, MessageSquareText } from "lucide-react";
@@ -24,8 +29,32 @@ import {
 import { NumberPlate, VehicleSwitcher } from "@/components/app/app-shell";
 import { cn } from "@/lib/utils";
 import { vehicleName } from "@/lib/vehicle-name";
+import {
+  isWorkshopBookingSlug,
+  useExistingCustomerBooking,
+} from "@/lib/workshop-booking";
+import { workshopBookingConfigOptions } from "@/lib/workshop-booking.query";
+import { WorkshopBookingFlow } from "@/components/app/workshop-booking-flow";
 
 export const Route = createFileRoute("/$slug/book")({
+  validateSearch: (search: Record<string, unknown>): { source?: "local" | "workshop" } => {
+    if (search["source"] === "local") return { source: "local" };
+    if (search["source"] === "workshop") return { source: "workshop" };
+    return {};
+  },
+  loader: async ({ context, params, location }) => {
+    if (
+      isWorkshopBookingSlug(params.slug) &&
+      !useExistingCustomerBooking(
+        params.slug,
+        (location.search as { source?: unknown }).source,
+      )
+    ) {
+      await context.queryClient.ensureQueryData(workshopBookingConfigOptions(params.slug));
+    }
+    return null;
+  },
+  errorComponent: BookingUnavailable,
   head: () => ({
     meta: [
       { title: "Book a service" },
@@ -38,15 +67,50 @@ export const Route = createFileRoute("/$slug/book")({
         property: "og:description",
         content: "Choose the servicing your car needs and request a date and time.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: BookService,
 });
 
+function BookingUnavailable({ error }: ErrorComponentProps) {
+  const { slug } = Route.useParams();
+  return (
+    <main className="mx-auto flex min-h-[70dvh] w-full max-w-[420px] items-center px-5 py-10">
+      <div className="app-card w-full p-6">
+        <h1 className="text-xl">Booking couldn't load</h1>
+        <p role="alert" className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          {error instanceof Error
+            ? error.message
+            : "The booking service could not be reached. No fallback data was loaded."}
+        </p>
+        <Link
+          to="/$slug"
+          params={{ slug }}
+          className="mt-6 flex min-h-[48px] items-center justify-center rounded-2xl border border-border text-sm font-semibold"
+        >
+          Back to {slug === "test-workshop-booking-demo" ? "TEST WORKSHOP" : "workshop"}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
 const NOTES_MAX = 500;
 
 function BookService() {
   const { slug } = Route.useParams();
+  const { source } = Route.useSearch();
+  if (isWorkshopBookingSlug(slug) && !useExistingCustomerBooking(slug, source)) {
+    return <WorkshopBookingFlow slug={slug} />;
+  }
+  return <LocalBookService />;
+}
+
+function LocalBookService() {
+  const { slug } = Route.useParams();
+  const { source } = Route.useSearch();
   const workshop = useWorkshop();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -163,6 +227,20 @@ function BookService() {
             Pick what you need and a time that suits you. {workshop.name} confirms it with you.
           </p>
         </div>
+
+        {slug === "sgcarservices" && source === "local" ? (
+          <Link
+            to="/$slug/book"
+            params={{ slug }}
+            search={{ source: "workshop" }}
+            className="app-card block p-4 text-sm"
+          >
+            <span className="font-semibold">Looking for live Workshop services?</span>{" "}
+            <span className="text-muted-foreground">
+              Open the connected service and Singapore availability preview.
+            </span>
+          </Link>
+        ) : null}
 
         {existing ? (
           <Link

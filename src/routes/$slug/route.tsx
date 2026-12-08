@@ -1,8 +1,34 @@
-import { createFileRoute, Outlet, notFound, Link } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  notFound,
+  Link,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 import { getWorkshopBySlug } from "@/lib/workshop.functions";
+import { isTestWorkshopSlug } from "@/lib/workshop-booking";
+import { workshopBookingConfigOptions } from "@/lib/workshop-booking.query";
 
 export const Route = createFileRoute("/$slug")({
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
+    if (isTestWorkshopSlug(params.slug)) {
+      const { config } = await context.queryClient.ensureQueryData(
+        workshopBookingConfigOptions("test-workshop-booking-demo"),
+      );
+      return {
+        workshop: {
+          id: "external:test-workshop-booking-demo",
+          slug: "test-workshop-booking-demo",
+          name: config.workshop.display_name,
+          logo_url: null,
+          icon_url: null,
+          brand_color: "#1b8ed4",
+          address: config.workshop.address ?? "",
+          phone: config.workshop.phone ?? "",
+          tax_rate: 0,
+        },
+      };
+    }
     const workshop = await getWorkshopBySlug({ data: { slug: params.slug } });
     if (!workshop) throw notFound();
     return { workshop };
@@ -31,17 +57,19 @@ export const Route = createFileRoute("/$slug")({
         },
         { name: "robots", content: "noindex" },
       ],
-      links: [
-        { rel: "manifest", href: `/${params.slug}/manifest.webmanifest` },
-        // iOS needs a PNG for the home-screen icon; without a logo it uses a
-        // snapshot of the page, which is better than another workshop's logo.
-        ...(appIcon
-          ? [
-              { rel: "apple-touch-icon", href: appIcon },
-              { rel: "icon", type: "image/png", href: appIcon },
-            ]
-          : [{ rel: "icon", type: "image/svg+xml", href: `/${params.slug}/icon.svg` }]),
-      ],
+      links: isTestWorkshopSlug(params.slug)
+        ? []
+        : [
+            { rel: "manifest", href: `/${params.slug}/manifest.webmanifest` },
+            // iOS needs a PNG for the home-screen icon; without a logo it uses a
+            // snapshot of the page, which is better than another workshop's logo.
+            ...(appIcon
+              ? [
+                  { rel: "apple-touch-icon", href: appIcon },
+                  { rel: "icon", type: "image/png", href: appIcon },
+                ]
+              : [{ rel: "icon", type: "image/svg+xml", href: `/${params.slug}/icon.svg` }]),
+          ],
     };
   },
   notFoundComponent: WorkshopNotFound,
@@ -96,11 +124,15 @@ function WorkshopNotFound() {
   );
 }
 
-function WorkshopError() {
+function WorkshopError({ error }: ErrorComponentProps) {
   return (
     <Shell
       title="This page didn't load"
-      body="Something went wrong on our end. Please check your connection and try again."
+      body={
+        error instanceof Error
+          ? `${error.message} Please check your connection and try again.`
+          : "Something went wrong on our end. Please check your connection and try again."
+      }
     />
   );
 }

@@ -15,26 +15,30 @@ import {
 } from "@/lib/auth";
 import { fetchCustomer } from "@/lib/customer";
 import { isDemoSignInActive } from "@/lib/demo-mode";
+import { isTestWorkshopSlug } from "@/lib/workshop-booking";
 import { BrandButton, Pill, useWorkshop } from "@/components/app/workshop-ui";
 import { InstallHint } from "@/components/app/install-hint";
 import { phoneLinks, WorkshopLogo } from "@/components/app/app-shell";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/$slug/")({
-  head: ({ params }) => ({
-    meta: [
-      { title: "Sign in" },
-      {
-        name: "description",
-        content: `Sign in with your mobile number to see your car at ${params.slug}.`,
-      },
-      { property: "og:title", content: "Sign in" },
-      {
-        property: "og:description",
-        content: "Sign in with your mobile number to see your car and book a service.",
-      },
-    ],
-  }),
+  head: ({ params }) => {
+    const testWorkshop = isTestWorkshopSlug(params.slug);
+    const title = testWorkshop ? "TEST WORKSHOP · Booking preview" : "Sign in";
+    const description = testWorkshop
+      ? "Choose a TEST WORKSHOP service and Singapore time, then review without sending a booking."
+      : `Sign in with your mobile number to see your car at ${params.slug}.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: SignInScreen,
 });
 
@@ -42,6 +46,47 @@ const inputClass =
   "min-h-[52px] w-full rounded-2xl border border-input bg-card px-4 text-base outline-none transition-colors focus:border-brand-strong";
 
 function SignInScreen() {
+  const { slug } = Route.useParams();
+  if (isTestWorkshopSlug(slug)) return <TestWorkshopEntry slug={slug} />;
+  return <CustomerSignInScreen />;
+}
+
+function TestWorkshopEntry({ slug }: { slug: string }) {
+  const workshop = useWorkshop();
+  return (
+    <div className="flex min-h-[100dvh] flex-col">
+      <div className="brand-hero px-5">
+        <div className="mx-auto w-full max-w-[380px] pb-8 pt-12">
+          <div className="flex items-center gap-4">
+            <WorkshopLogo workshop={workshop} size={52} />
+            <div className="min-w-0">
+              <Pill tone="muted">Read-only test</Pill>
+              <h1 className="mt-2 truncate text-xl">{workshop.name}</h1>
+              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-brand-foreground/75">
+                Live Workshop booking preview
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <main className="mx-auto w-full max-w-[380px] flex-1 px-0 pb-10 pt-8">
+        <div className="app-card p-6">
+          <h2 className="text-lg">Choose a service and preferred time</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Services and Singapore availability come directly from the original Workshop API. No
+            sign-in, OTP or booking submission is available in this test.
+          </p>
+          <Link to="/$slug/book" params={{ slug }} className="mt-6 block">
+            <BrandButton>View services and available times</BrandButton>
+          </Link>
+        </div>
+        <p className="mt-6 text-center text-sm font-semibold">Preview only · No booking sent.</p>
+      </main>
+    </div>
+  );
+}
+
+function CustomerSignInScreen() {
   const { slug } = Route.useParams();
   const workshop = useWorkshop();
   const navigate = useNavigate();
