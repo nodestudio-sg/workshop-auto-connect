@@ -7,4 +7,4 @@
 - [x] Limit TEST WORKSHOP to service/date/time selection and review; disable submission, OTP and outbound messages.
 - [x] Verify phone and iPad reads and capture matching after screenshots.
 - [x] Deliver editor preview link, revision, checks, gaps and a downloadable before/after package.
-- [ ] Leave Main unpublished; no new draft, backend deployment or data mutation.
+- [x] Leave Main unpublished; no new draft, backend deployment or business-data mutation.
