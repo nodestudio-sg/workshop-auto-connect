@@ -69,6 +69,7 @@ export async function fetchTestWorkshopAccount(): Promise<TestWorkshopAccount | 
   const { data, error } = await supabase.auth.getUser();
   if (error) throw error;
   if (!data.user) return null;
+  if (!data.user.email || !data.user.email_confirmed_at) return null;
 
   const customer = await fetchCustomer(TEST_WORKSHOP_SLUG);
   const vehicles = customer ? await fetchVehicles(customer.id) : [];

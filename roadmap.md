@@ -11,9 +11,9 @@
 
 # TEST WORKSHOP email accounts and saved booking details
 
-- [ ] Add one-time email-link sign-in without n8n or WhatsApp OTP.
-- [ ] Save verified-email customer profiles and owner-scoped vehicles; reject mobile/plate collisions without linking accounts.
-- [ ] Carry customer, vehicle, service and Singapore time into Review while keeping submission disabled.
-- [ ] Preserve SG Car Services sign-in and both booking menus.
-- [ ] Verify sign-out/sign-back-in persistence, access boundaries, phone and iPad layouts; capture screenshots.
-- [ ] Report real versus simulated checks, required email/redirect settings, Main revision and preview link; do not publish.
+- [x] Add one-time email-link sign-in without n8n or WhatsApp OTP; user confirmed the real Gmail link signed in.
+- [x] Save verified-email customer profiles and owner-scoped vehicles; reject mobile/plate collisions without linking accounts.
+- [x] Carry customer, vehicle, service and Singapore time into Review while keeping submission disabled.
+- [x] Preserve SG Car Services sign-in and both booking menus; verify both on phone and iPad without submitting.
+- [x] Verify sign-out/sign-back-in persistence, access boundaries, phone and iPad layouts; capture screenshots.
+- [x] Report real versus simulated checks, required email/redirect settings, Main revision and preview link; do not publish.
