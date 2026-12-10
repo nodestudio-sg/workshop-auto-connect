@@ -1,4 +1,5 @@
 import { Link, useLoaderData, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { signOut } from "@/lib/auth";
@@ -29,6 +30,7 @@ export function TopBar({
 }) {
   const workshop = useWorkshop();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur">
@@ -59,8 +61,10 @@ export function TopBar({
             type="button"
             aria-label="Sign out"
             onClick={async () => {
+              await queryClient.cancelQueries();
+              queryClient.clear();
               await signOut();
-              navigate({ to: "/$slug", params: { slug: workshop.slug } });
+              navigate({ to: "/$slug", params: { slug: workshop.slug }, replace: true });
             }}
             className="-mr-3 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
           >

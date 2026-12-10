@@ -78,6 +78,20 @@
       "when": 1790727485707,
       "tag": "0010_workshop_board",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796883608810,
+      "tag": "0011_test_workshop_email_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796883734921,
+      "tag": "0012_protect_test_workshop_verified_email",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Mail, MapPin, Phone, Smartphone } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Eye,
+  EyeOff,
+  LogOut,
+  Mail,
+  MailCheck,
+  MapPin,
+  Phone,
+  Smartphone,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -11,8 +22,14 @@ import {
   requestCode,
   requestPasswordReset,
   signInWithEmail,
+  signOut,
   verifyCode,
 } from "@/lib/auth";
+import {
+  fetchTestWorkshopAccount,
+  requestTestWorkshopEmailLink,
+  TEST_WORKSHOP_SLUG,
+} from "@/lib/test-workshop-account";
 import { fetchCustomer } from "@/lib/customer";
 import { isDemoSignInActive } from "@/lib/demo-mode";
 import { isTestWorkshopSlug } from "@/lib/workshop-booking";
@@ -24,9 +41,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/$slug/")({
   head: ({ params }) => {
     const testWorkshop = isTestWorkshopSlug(params.slug);
-    const title = testWorkshop ? "TEST WORKSHOP · Booking preview" : "Sign in";
+    const title = testWorkshop ? "TEST WORKSHOP · Customer booking" : "Sign in";
     const description = testWorkshop
-      ? "Choose a TEST WORKSHOP service and Singapore time, then review without sending a booking."
+      ? "Sign in with a one-time email link, save your details and review a TEST WORKSHOP booking without sending it."
       : `Sign in with your mobile number to see your car at ${params.slug}.`;
     return {
       meta: [
@@ -53,6 +70,43 @@ function SignInScreen() {
 
 function TestWorkshopEntry({ slug }: { slug: string }) {
   const workshop = useWorkshop();
+  const queryClient = useQueryClient();
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const accountQuery = useQuery({
+    queryKey: ["test-workshop-account", TEST_WORKSHOP_SLUG],
+    queryFn: fetchTestWorkshopAccount,
+    staleTime: 0,
+    retry: false,
+  });
+  const account = accountQuery.data ?? null;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+  async function sendLink() {
+    setBusy(true);
+    try {
+      await requestTestWorkshopEmailLink(email);
+      setSentTo(email.trim());
+      toast.success("Your one-time sign-in link has been sent.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? `We couldn't send the email link: ${error.message}`
+          : "We couldn't send the email link. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function leaveAccount() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await signOut();
+    toast.success("Signed out securely.");
+  }
+
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <div className="brand-hero px-5">
@@ -63,23 +117,117 @@ function TestWorkshopEntry({ slug }: { slug: string }) {
               <Pill tone="muted">Read-only test</Pill>
               <h1 className="mt-2 truncate text-xl">{workshop.name}</h1>
               <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-brand-foreground/75">
-                Live Workshop booking preview
+                Secure customer booking
               </p>
             </div>
           </div>
         </div>
       </div>
       <main className="mx-auto w-full max-w-[380px] flex-1 px-0 pb-10 pt-8">
-        <div className="app-card p-6">
-          <h2 className="text-lg">Choose a service and preferred time</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Services and Singapore availability come directly from the original Workshop API. No
-            sign-in, OTP or booking submission is available in this test.
-          </p>
-          <Link to="/$slug/book" params={{ slug }} className="mt-6 block">
-            <BrandButton>View services and available times</BrandButton>
-          </Link>
-        </div>
+        {accountQuery.isLoading ? (
+          <div className="app-card p-6 text-sm text-muted-foreground">Checking your sign-in…</div>
+        ) : accountQuery.error ? (
+          <div className="app-card p-6">
+            <h2 className="text-lg">We couldn't check your account</h2>
+            <p role="alert" className="mt-2 text-sm text-attention">
+              {accountQuery.error instanceof Error
+                ? accountQuery.error.message
+                : "Please try again."}
+            </p>
+            <BrandButton className="mt-5" onClick={() => void accountQuery.refetch()}>
+              Try again
+            </BrandButton>
+          </div>
+        ) : account ? (
+          <div className="space-y-4">
+            <div className="app-card p-6">
+              <div className="flex items-center gap-2">
+                <BadgeCheck className="h-5 w-5 text-success" />
+                <Pill tone="success">Verified email</Pill>
+              </div>
+              <h2 className="mt-4 text-lg">
+                {account.customer ? `Welcome back, ${account.customer.name}` : "You're signed in"}
+              </h2>
+              <p className="mt-2 break-all text-sm text-muted-foreground">{account.user.email}</p>
+              {account.customer ? (
+                <p className="mt-3 text-sm">
+                  Your name, mobile and {account.vehicles.length === 1 ? "vehicle are" : "vehicles are"} ready
+                  to prefill your next booking.
+                </p>
+              ) : (
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  On your first booking, we'll ask for your name, Singapore mobile and vehicle plate.
+                </p>
+              )}
+              <Link to="/$slug/book" params={{ slug }} className="mt-6 block">
+                <BrandButton>
+                  {account.customer ? "Start another booking" : "Start your first booking"}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </BrandButton>
+              </Link>
+            </div>
+            <button
+              type="button"
+              onClick={() => void leaveAccount()}
+              className="app-card flex min-h-[52px] w-full items-center justify-center gap-2 text-sm font-semibold text-muted-foreground"
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        ) : (
+          <div className="app-card p-6">
+            <MailCheck className="h-7 w-7 text-brand" />
+            <h2 className="mt-4 text-lg">Sign in with a one-time email link</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              No password, n8n or WhatsApp code. Your verified email keeps your saved details private.
+            </p>
+            {sentTo ? (
+              <div className="mt-6 rounded-2xl bg-success-soft p-4">
+                <p className="text-sm font-semibold text-success">Check your inbox</p>
+                <p className="mt-1 break-all text-sm">{sentTo}</p>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  Open the one-time link on this device, then return here to continue.
+                </p>
+              </div>
+            ) : (
+              <form
+                className="mt-6"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (emailValid && !busy) void sendLink();
+                }}
+              >
+                <label htmlFor="test-email-link" className="text-sm font-medium">
+                  Email address
+                </label>
+                <input
+                  id="test-email-link"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={cn(inputClass, "mt-2")}
+                />
+                <BrandButton type="submit" disabled={!emailValid || busy} className="mt-5">
+                  {busy ? "Sending link…" : "Email me a sign-in link"}
+                </BrandButton>
+              </form>
+            )}
+            {sentTo ? (
+              <button
+                type="button"
+                className="mt-4 min-h-[44px] w-full text-sm font-medium text-brand-strong"
+                onClick={() => {
+                  setSentTo("");
+                  setEmail("");
+                }}
+              >
+                Use a different email
+              </button>
+            ) : null}
+          </div>
+        )}
         <p className="mt-6 text-center text-sm font-semibold">Preview only · No booking sent.</p>
       </main>
     </div>

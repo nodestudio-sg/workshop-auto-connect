@@ -25,15 +25,110 @@ import {
   type WorkshopBookingSlug,
 } from "@/lib/workshop-booking";
 import { workshopBookingConfigOptions } from "@/lib/workshop-booking.query";
-import type { Vehicle } from "@/lib/customer";
+import type { Customer, Vehicle } from "@/lib/customer";
+import {
+  fetchTestWorkshopAccount,
+  TEST_WORKSHOP_SLUG,
+  type TestWorkshopAccount,
+} from "@/lib/test-workshop-account";
+import { TestWorkshopCustomerDetails } from "./test-workshop-customer-details";
 import { BrandButton, Loading, Pill, TopBar, useWorkshop } from "./workshop-ui";
 import { NumberPlate } from "./app-shell";
 import { cn } from "@/lib/utils";
 import { vehicleName } from "@/lib/vehicle-name";
 
 export function WorkshopBookingFlow({ slug }: { slug: WorkshopBookingSlug }) {
-  if (isTestWorkshopSlug(slug)) return <ConnectedBookingFlow slug={slug} />;
+  if (isTestWorkshopSlug(slug)) return <TestConnectedBookingFlow slug={slug} />;
   return <AuthenticatedConnectedBookingFlow slug={slug} />;
+}
+
+type TestFlowState = {
+  account: TestWorkshopAccount;
+  selectedVehicleId: string | null;
+  onSelectVehicle: (vehicleId: string) => void;
+};
+
+function TestConnectedBookingFlow({ slug }: { slug: WorkshopBookingSlug }) {
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const accountQuery = useQuery({
+    queryKey: ["test-workshop-account", TEST_WORKSHOP_SLUG],
+    queryFn: fetchTestWorkshopAccount,
+    staleTime: 0,
+    retry: false,
+  });
+
+  if (accountQuery.isLoading) return <Loading />;
+  if (accountQuery.error) {
+    return (
+      <TestAccountMessage
+        slug={slug}
+        title="Your saved details couldn't load"
+        body={
+          accountQuery.error instanceof Error
+            ? accountQuery.error.message
+            : "Please check your connection and try again."
+        }
+        action="Try again"
+        onAction={() => void accountQuery.refetch()}
+      />
+    );
+  }
+  const account = accountQuery.data;
+  if (!account) {
+    return (
+      <TestAccountMessage
+        slug={slug}
+        title="Sign in to continue"
+        body="Use your one-time email link before adding your details and reviewing a TEST WORKSHOP booking."
+      />
+    );
+  }
+
+  const vehicle =
+    account.vehicles.find((item) => item.id === selectedVehicleId) ?? account.vehicles[0] ?? null;
+  return (
+    <ConnectedBookingFlow
+      slug={slug}
+      vehicle={vehicle}
+      requiresCustomer
+      testFlow={{ account, selectedVehicleId: vehicle?.id ?? null, onSelectVehicle: setSelectedVehicleId }}
+    />
+  );
+}
+
+function TestAccountMessage({
+  slug,
+  title,
+  body,
+  action,
+  onAction,
+}: {
+  slug: WorkshopBookingSlug;
+  title: string;
+  body: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <>
+      <TopBar backTo={{ to: "/$slug", params: { slug } }} />
+      <main className="mx-auto flex min-h-[70dvh] w-full max-w-[420px] items-center px-5 py-10">
+        <div className="app-card w-full p-6">
+          <h1 className="text-xl">{title}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{body}</p>
+          {action && onAction ? (
+            <BrandButton className="mt-5" onClick={onAction}>
+              {action}
+            </BrandButton>
+          ) : (
+            <Link to="/$slug" params={{ slug }} className="mt-5 block">
+              <BrandButton>Open email sign-in</BrandButton>
+            </Link>
+          )}
+        </div>
+      </main>
+    </>
+  );
 }
 
 function AuthenticatedConnectedBookingFlow({ slug }: { slug: WorkshopBookingSlug }) {
@@ -65,11 +160,13 @@ function ConnectedBookingFlow({
   vehicle = null,
   existing = null,
   requiresCustomer = false,
+  testFlow,
 }: {
   slug: WorkshopBookingSlug;
   vehicle?: Vehicle | null;
   existing?: BookingSummary | null;
   requiresCustomer?: boolean;
+  testFlow?: TestFlowState;
 }) {
   const workshop = useWorkshop();
   const {
@@ -80,12 +177,20 @@ function ConnectedBookingFlow({
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const testWorkshop = isTestWorkshopSlug(slug);
+  const stepLabels = testWorkshop
+    ? ["Service", "Your details", "Date & time", "Review"]
+    : ["Service", "Date & time", "Review"];
+  const dateStep = testWorkshop ? 2 : 1;
+  const reviewStep = testWorkshop ? 3 : 2;
   const dates = availableWorkshopDates(config);
   const service = config.services.find((item) => item.service_id === serviceId);
   const selectedDate = date || dates[0]?.date || "";
   const times = dates.find((day) => day.date === selectedDate)?.times ?? [];
   const validSelection = canReviewSelection(config, serviceId, selectedDate, time);
-  const canReview = validSelection && (!requiresCustomer || Boolean(vehicle));
+  const canReview =
+    validSelection &&
+    (!requiresCustomer || Boolean(vehicle)) &&
+    (!testWorkshop || Boolean(testFlow?.account.customer));
   const loadedAt = new Intl.DateTimeFormat("en-SG", {
     timeZone: "Asia/Singapore",
     hour: "2-digit",
@@ -104,6 +209,7 @@ function ConnectedBookingFlow({
           to: testWorkshop ? "/$slug" : "/$slug/home",
           params: { slug },
         }}
+        showSignOut={testWorkshop}
       />
       <main className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[420px] px-5 pb-10 pt-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
         <div className="mb-6">
@@ -118,8 +224,11 @@ function ConnectedBookingFlow({
           </p>
         </div>
 
-        <ol aria-label="Booking steps" className="mb-7 grid grid-cols-3 gap-2">
-          {["Service", "Date & time", "Review"].map((label, index) => (
+        <ol
+          aria-label="Booking steps"
+          className={cn("mb-7 grid gap-2", testWorkshop ? "grid-cols-4" : "grid-cols-3")}
+        >
+          {stepLabels.map((label, index) => (
             <li
               key={label}
               aria-current={index === step ? "step" : undefined}
@@ -154,7 +263,7 @@ function ConnectedBookingFlow({
               Live services from {config.workshop.display_name}
             </p>
 
-            {requiresCustomer ? (
+            {requiresCustomer && !testWorkshop ? (
               <div className="my-4">
                 {vehicle ? (
                   <div className="app-card flex items-center gap-3 p-4">
@@ -194,7 +303,17 @@ function ConnectedBookingFlow({
           </section>
         ) : null}
 
-        {step === 1 ? (
+        {step === 1 && testWorkshop && testFlow ? (
+          <TestWorkshopCustomerDetails
+            key={testFlow.account.customer?.id ?? "new-profile"}
+            account={testFlow.account}
+            selectedVehicleId={testFlow.selectedVehicleId}
+            onSelectVehicle={testFlow.onSelectVehicle}
+            onContinue={() => goToStep(dateStep)}
+          />
+        ) : null}
+
+        {step === dateStep ? (
           <section aria-labelledby="workshop-times-title">
             <h2 id="workshop-times-title" className="text-lg font-semibold">
               Choose a preferred time
@@ -260,13 +379,14 @@ function ConnectedBookingFlow({
           </section>
         ) : null}
 
-        {step === 2 && service && canReview ? (
+        {step === reviewStep && service && canReview ? (
           <ReviewSelection
             config={config}
             service={service}
             date={selectedDate}
             time={time}
             vehicle={vehicle}
+            customer={testFlow?.account.customer ?? null}
             testWorkshop={testWorkshop}
             slug={slug}
           />
@@ -292,18 +412,22 @@ function ConnectedBookingFlow({
           ) : null}
           {step === 0 ? (
             <BrandButton
-              disabled={!service || (requiresCustomer && !vehicle)}
+              disabled={!service || (!testWorkshop && requiresCustomer && !vehicle)}
               onClick={() => goToStep(1)}
             >
-              {requiresCustomer && !vehicle ? "Add your car first" : "Choose date & time"}
+              {!testWorkshop && requiresCustomer && !vehicle
+                ? "Add your car first"
+                : testWorkshop
+                  ? "Continue to your details"
+                  : "Choose date & time"}
             </BrandButton>
           ) : null}
-          {step === 1 ? (
-            <BrandButton disabled={!canReview} onClick={() => goToStep(2)}>
+          {step === dateStep ? (
+            <BrandButton disabled={!canReview} onClick={() => goToStep(reviewStep)}>
               Review selection <ArrowRight className="ml-2 h-4 w-4" />
             </BrandButton>
           ) : null}
-          {step === 2 && testWorkshop ? (
+          {step === reviewStep && testWorkshop ? (
             <BrandButton disabled>Submission disabled for this test</BrandButton>
           ) : null}
         </div>
@@ -372,6 +496,7 @@ function ReviewSelection({
   date,
   time,
   vehicle,
+  customer,
   testWorkshop,
   slug,
 }: {
@@ -380,6 +505,7 @@ function ReviewSelection({
   date: string;
   time: string;
   vehicle: Vehicle | null;
+  customer: Customer | null;
   testWorkshop: boolean;
   slug: WorkshopBookingSlug;
 }) {
@@ -408,14 +534,24 @@ function ReviewSelection({
             <p className="mt-1 text-xs text-muted-foreground">SGT (UTC+8)</p>
           </div>
         </div>
+        {customer ? (
+          <div className="py-5">
+            <p className="text-xs text-muted-foreground">Customer</p>
+            <p className="mt-1 font-semibold">{customer.name}</p>
+            <p className="mt-1 break-all text-sm text-muted-foreground">{customer.email}</p>
+            <p className="mt-1 text-sm">+65 {customer.mobile}</p>
+          </div>
+        ) : null}
         {vehicle ? (
           <div className="py-5">
             <p className="mb-3 text-xs text-muted-foreground">Your car</p>
             <div className="flex items-center gap-3">
               <NumberPlate plate={vehicle.plate} className="text-sm" />
-              <p className="truncate text-sm font-medium">
-                {vehicleName(vehicle.make, vehicle.model)}
-              </p>
+              {vehicleName(vehicle.make, vehicle.model) ? (
+                <p className="truncate text-sm font-medium">
+                  {vehicleName(vehicle.make, vehicle.model)}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : null}

@@ -61,7 +61,7 @@ function Index() {
             <span className="min-w-0 flex-1 text-left">
               <span className="block text-sm font-semibold">TEST WORKSHOP</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Read-only service, time and review preview
+                Email sign-in, saved vehicles and read-only booking review
               </span>
             </span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" />

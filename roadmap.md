@@ -8,3 +8,12 @@
 - [x] Verify phone and iPad reads and capture matching after screenshots.
 - [x] Deliver editor preview link, revision, checks, gaps and a downloadable before/after package.
 - [x] Leave Main unpublished; no new draft, backend deployment or business-data mutation.
+
+# TEST WORKSHOP email accounts and saved booking details
+
+- [ ] Add one-time email-link sign-in without n8n or WhatsApp OTP.
+- [ ] Save verified-email customer profiles and owner-scoped vehicles; reject mobile/plate collisions without linking accounts.
+- [ ] Carry customer, vehicle, service and Singapore time into Review while keeping submission disabled.
+- [ ] Preserve SG Car Services sign-in and both booking menus.
+- [ ] Verify sign-out/sign-back-in persistence, access boundaries, phone and iPad layouts; capture screenshots.
+- [ ] Report real versus simulated checks, required email/redirect settings, Main revision and preview link; do not publish.

@@ -180,7 +180,9 @@ export type Database = {
       }
       jobs: {
         Row: {
+          booking_id: string | null
           created_at: string
+          customer_notified_at: string | null
           extra_work: Json | null
           id: string
           invoice_no: string | null
@@ -199,7 +201,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          booking_id?: string | null
           created_at?: string
+          customer_notified_at?: string | null
           extra_work?: Json | null
           id?: string
           invoice_no?: string | null
@@ -217,7 +221,9 @@ export type Database = {
           workshop_id: string
         }
         Update: {
+          booking_id?: string | null
           created_at?: string
+          customer_notified_at?: string | null
           extra_work?: Json | null
           id?: string
           invoice_no?: string | null
@@ -235,6 +241,13 @@ export type Database = {
           workshop_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "jobs_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "booking_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "jobs_vehicle_id_fkey"
             columns: ["vehicle_id"]
@@ -586,6 +599,10 @@ export type Database = {
       }
       link_customer: {
         Args: { _mobile: string; _slug: string }
+        Returns: string
+      }
+      save_test_workshop_profile: {
+        Args: { _mobile: string; _name: string; _plate: string }
         Returns: string
       }
       set_vehicle_photo: {
