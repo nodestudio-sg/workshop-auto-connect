@@ -1,6 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { submitTestWorkshopBooking } from "@/lib/workshop-booking-submit.functions";
+import type { AppointmentResult } from "@/lib/workshop-booking";
 import {
   ArrowLeft,
   ArrowRight,
@@ -427,17 +430,24 @@ function ConnectedBookingFlow({
               Review selection <ArrowRight className="ml-2 h-4 w-4" />
             </BrandButton>
           ) : null}
-          {step === reviewStep && testWorkshop ? (
-            <BrandButton disabled>Submission disabled for this test</BrandButton>
-          ) : null}
         </div>
+        {step === reviewStep && testWorkshop && service && canReview && vehicle ? (
+          <TestWorkshopSubmit
+            selectionKey={`${serviceId}|${selectedDate}|${time}|${vehicle.id}`}
+            input={{ serviceId, date: selectedDate, time, vehicleId: vehicle.id }}
+            onSlotFull={() => {
+              setTime("");
+              goToStep(dateStep);
+            }}
+          />
+        ) : null}
 
         <footer className="mt-7 text-center">
           <p className="text-xs text-muted-foreground">
             Original Workshop API · Loaded {loadedAt} SGT
           </p>
           {testWorkshop ? (
-            <p className="mt-3 text-sm font-semibold">Preview only · No booking sent.</p>
+            <p className="mt-3 text-sm font-semibold">Editor preview only · TEST WORKSHOP</p>
           ) : null}
         </footer>
       </main>
@@ -517,7 +527,7 @@ function ReviewSelection({
         </h2>
         <Pill>Not confirmed</Pill>
       </div>
-      <p className="mb-5 mt-2 text-sm text-muted-foreground">Preferred visit · Nothing sent</p>
+      <p className="mb-5 mt-2 text-sm text-muted-foreground">Preferred visit · {testWorkshop ? "Not sent yet" : "Nothing sent"}</p>
       <div className="app-card divide-y divide-border px-5">
         <div className="py-5">
           <p className="text-xs text-muted-foreground">Service</p>
@@ -598,5 +608,97 @@ function ExistingBooking({ slug, booking }: { slug: string; booking: BookingSumm
       <span className="font-semibold">This car already has an upcoming request.</span>{" "}
       <span className="text-muted-foreground">Tap to view it before choosing another time.</span>
     </Link>
+  );
+}
+
+function TestWorkshopSubmit({
+  selectionKey,
+  input,
+  onSlotFull,
+}: {
+  selectionKey: string;
+  input: { serviceId: string; date: string; time: string; vehicleId: string };
+  onSlotFull: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const submit = useServerFn(submitTestWorkshopBooking);
+  const [privacy, setPrivacy] = useState(false);
+  // One idempotency key per selection, so retries return the same reference.
+  const keys = useRef(new Map<string, string>());
+  const [result, setResult] = useState<{ key: string; value: AppointmentResult } | null>(null);
+  const mutation = useMutation({
+    mutationFn: (idempotencyKey: string) =>
+      submit({
+        data: {
+          slug: "test-workshop-booking-demo",
+          ...input,
+          idempotencyKey,
+          privacyAcknowledged: true,
+        },
+      }),
+    onSuccess: (value) => {
+      setResult({ key: selectionKey, value });
+      void queryClient.invalidateQueries({ queryKey: workshopBookingConfigOptions("test-workshop-booking-demo").queryKey });
+    },
+    onError: (e) =>
+      setResult({
+        key: selectionKey,
+        value: { kind: "failed", message: e instanceof Error ? e.message : "Something went wrong." },
+      }),
+  });
+  const current = result?.key === selectionKey ? result.value : null;
+
+  if (current?.kind === "received") {
+    return (
+      <section className="app-card mt-5 p-5" aria-live="polite">
+        <div className="flex items-center gap-2">
+          <Check className="h-5 w-5 text-brand" />
+          <h2 className="text-lg font-semibold">Request received</h2>
+          <Pill>Not confirmed</Pill>
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">Booking reference</p>
+        <p className="font-mono text-lg font-semibold">{current.reference}</p>
+        <p className="mt-3 text-sm leading-relaxed">
+          The workshop will confirm your visit. Your requested time is not confirmed yet.
+        </p>
+      </section>
+    );
+  }
+
+  const send = () => {
+    let key = keys.current.get(selectionKey);
+    if (!key) {
+      key = crypto.randomUUID();
+      keys.current.set(selectionKey, key);
+    }
+    mutation.mutate(key);
+  };
+
+  return (
+    <div className="mt-5 space-y-4">
+      <label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed">
+        <input
+          type="checkbox"
+          className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
+          checked={privacy}
+          onChange={(e) => setPrivacy(e.target.checked)}
+        />
+        <span>I agree that the workshop may use my details to handle this booking request.</span>
+      </label>
+      {current ? (
+        <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <p className="font-semibold">Request not sent</p>
+          <p className="mt-1">{current.message}</p>
+          {current.kind === "slot-full" ? (
+            <button type="button" className="mt-3 font-semibold text-brand-strong underline" onClick={onSlotFull}>
+              Choose another time
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <BrandButton disabled={!privacy || mutation.isPending} onClick={send}>
+        {mutation.isPending ? "Sending request…" : current ? "Try again" : "Send booking request"}
+      </BrandButton>
+    </div>
   );
 }

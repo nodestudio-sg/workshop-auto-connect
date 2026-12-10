@@ -127,3 +127,65 @@ export function singaporeTime(value: string) {
     hour12: true,
   }).format(new Date(`2000-01-01T${value}:00+08:00`));
 }
+
+/** Original Workshop public appointment endpoint (same host as the config endpoint). */
+export const WORKSHOP_APPOINTMENT_ENDPOINT =
+  "https://nasjrfjmcfxartivenfw.supabase.co/functions/v1/create-public-appointment";
+
+/** Only the TEST WORKSHOP route may submit, and only from the editor preview or local dev. */
+export const SUBMISSION_ENABLED_SLUGS: readonly WorkshopBookingSlug[] = ["test-workshop-booking-demo"];
+const PREVIEW_HOST = "id-preview--16432a26-f03e-4d19-9d89-8089d3c5a9a2.lovable.app";
+
+export function canSubmitWorkshopBooking(slug: string, origin: string | null | undefined): boolean {
+  if (!SUBMISSION_ENABLED_SLUGS.includes(slug as WorkshopBookingSlug)) return false;
+  if (!origin) return false;
+  let host: string;
+  try {
+    host = new URL(origin.includes("://") ? origin : `https://${origin}`).hostname;
+  } catch {
+    return false;
+  }
+  return host === PREVIEW_HOST || host === "localhost" || host === "127.0.0.1";
+}
+
+export type AppointmentResult =
+  | {
+      kind: "received";
+      reference: string;
+      status: string;
+      date: string | null;
+      time: string | null;
+      duplicate: boolean;
+    }
+  | { kind: "slot-full" | "invalid" | "rule" | "rate-limited" | "unavailable" | "failed"; message: string };
+
+/** Maps the Workshop create-public-appointment response to a customer-safe result. */
+export function interpretAppointmentResponse(status: number, body: unknown): AppointmentResult {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+  const reference = text(b["booking_reference"]);
+  if (b["ok"] === true && reference && (status === 200 || status === 201)) {
+    return {
+      kind: "received",
+      reference,
+      status: text(b["status"]) ?? "pending_confirmation",
+      date: text(b["appointment_date"]),
+      time: text(b["appointment_time"]),
+      duplicate: b["duplicate"] === true,
+    };
+  }
+  if (b["ok"] === true && status === 202) {
+    return { kind: "failed", message: "Workshop accepted the request without a booking reference. Treat it as not saved." };
+  }
+  const message = text(b["error"]) ?? `The Workshop API returned HTTP ${status}.`;
+  if (status === 409 && b["code"] === "SLOT_FULL") return { kind: "slot-full", message };
+  if (status === 409) return { kind: "rule", message };
+  if (status === 400) {
+    const fields = b["fields"] && typeof b["fields"] === "object" ? Object.values(b["fields"] as object) : [];
+    const detail = fields.filter((f): f is string => typeof f === "string").join(" · ");
+    return { kind: "invalid", message: detail ? `${message}: ${detail}` : message };
+  }
+  if (status === 429) return { kind: "rate-limited", message };
+  if (status === 403 || status === 404) return { kind: "unavailable", message };
+  return { kind: "failed", message };
+}
